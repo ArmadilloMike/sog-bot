@@ -25,13 +25,16 @@ class SogBot(discord.Client):
 
     async def setup_hook(self):
         await self.tree.sync()
-        print("Context menu commands synced!")
+        print("User-install context menu commands synced!")
 
 
 client = SogBot()
 
 
+# Enable User Install and allow usage in Servers, Bot DMs, and Private DMs/Group Chats
 @client.tree.context_menu(name="Sog this message")
+@app_commands.allowed_installs(guilds=True, users=True)
+@app_commands.allowed_contexts(guilds=True, dms=True, private_channels=True)
 async def sog_message(interaction: discord.Interaction, message: discord.Message):
     images = get_soggy_images()
 
@@ -41,22 +44,24 @@ async def sog_message(interaction: discord.Interaction, message: discord.Message
 
     chosen_image = random.choice(images)
 
-    # Create a clean embed with a water-blue sidebar color
+    # Create the embed and quote the targeted message so everyone sees what got sogged
     embed = discord.Embed(color=discord.Color.blue())
+    if message.content:
+        # Trim very long messages so the embed stays clean
+        preview = message.content if len(message.content) <= 200 else message.content[:197] + "..."
+        embed.description = f"> {preview}\n— {message.author.mention}"
+    else:
+        embed.description = f"Sogged a message from {message.author.mention}"
 
     if chosen_image.startswith(("http://", "https://")):
-        # Attach web URL directly to the embed
         embed.set_image(url=chosen_image)
-        await message.reply(embed=embed)
+        # Publicly responds to the interaction anywhere on Discord
+        await interaction.response.send_message(embed=embed)
     else:
-        # Reference the local file inside the embed using the attachment:// protocol
         filename = os.path.basename(chosen_image)
         file = discord.File(chosen_image, filename=filename)
         embed.set_image(url=f"attachment://{filename}")
-        await message.reply(embed=embed, file=file)
-
-    # Acknowledge the interaction privately
-    await interaction.response.send_message("Message has been sogged.", ephemeral=True)
+        await interaction.response.send_message(embed=embed, file=file)
 
 
 @client.event
